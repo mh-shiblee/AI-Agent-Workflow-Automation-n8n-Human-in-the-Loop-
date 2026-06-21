@@ -1,0 +1,392 @@
+{
+  "name": "assignment1_Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "User Input",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Post Topic",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Post Date-TIme",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [-608, -80],
+      "id": "bdbcdb29-cd2f-4df1-891c-eed3c1db0fa9",
+      "name": "On form submission",
+      "webhookId": "083901b2-6809-4110-9294-4e6111edd10c"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GROQ_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama-3.1-8b-instant\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Write a social media post about:{{ $json['Post Topic'] }} . Return ONLY the post text. Minimum 90 words, maximum 150 words. Count carefully. The post should be engaging and easy to read.\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-400, -80],
+      "id": "0cfa7592-78f9-4dd3-97c0-6ffe88e575b9",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const topic = $('On form submission').first().json['Post Topic'];\nconst postText = $input.first().json.choices[0].message.content;\n\nconst html = `<html><head><style>* { margin: 0; padding: 0; box-sizing: border-box; } body { width: 1080px; height: 1080px; background: linear-gradient(135deg, #ffffff 0%, #64B5F6 20%, #2196F3 50%, #1a3a6e 100%); font-family: Arial, sans-serif; position: relative; overflow: hidden; } .logo { position: absolute; top: 40px; right: 40px; width: 400px; height: 200px; object-fit: contain; } .title { position: absolute; top: 880px; left: 50%; transform: translateX(-50%); color: #ffffff; font-size: 48px; font-weight: bold; text-align: center; width: 80%; text-shadow: 2px 2px 8px rgba(0,0,0,0.8); } .accent-line { position: absolute; top: 950px; left: 10%; width: 80%; height: 3px; background: linear-gradient(90deg, transparent, #e94560, transparent); }</style></head><body><img class=\"logo\" src=\"https://mysoftheaven.com/fwedget/img/mysoft-logo.png\" /><div class=\"title\">${topic}</div><div class=\"accent-line\"></div></body></html>`;\n\nconst cleanHtml = html.replace(/\\n/g, ' ').replace(/\\r/g, '').replace(/\\t/g, ' ');\nreturn [{ json: { html: cleanHtml, postText, topic } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-176, -80],
+      "id": "f6ee415f-1dc3-44df-bf1d-ff1d6ebc0177",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hcti.io/v1/image",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "html",
+              "value": "={{ $json.html }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [80, -80],
+      "id": "32947732-b7c3-4443-b943-a69758d36db7",
+      "name": "HTTP Request1",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "e6FWdt1ouUDFANWD",
+          "name": "Unnamed credential 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "hasanshiblee1998@gmail.com",
+        "subject": "=Review Required for  Social Media Post About :{{ $('On form submission').item.json['Post Topic'] }}",
+        "message": "=A new social media post has been generated and is ready for your review.\n\n📌 Topic: {{ $('On form submission').item.json['Post Topic'] }}\n📅 Scheduled:{{ $('On form submission').item.json['Post Date-TIme'] }}\n\n🖼️ Image Card:\n{{ $json.url }}\n\nPlease click the button below to review, edit if needed, and approve or reject the post.",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Post Text",
+              "fieldType": "textarea",
+              "defaultValue": "={{ $('HTTP Request').item.json.choices[0].message.content }}"
+            },
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "defaultValue": "Approve",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Post Schedule",
+              "defaultValue": "={{ $('On form submission').item.json['Post Date-TIme'] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [336, -80],
+      "id": "f82afa03-6dc9-40a1-98a2-5b0585ab99bc",
+      "name": "Send a message1",
+      "webhookId": "6fd32230-2f62-4453-9a7f-363366e4f0f7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "rk11EHy5lUEdi3ZI",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "40bfb0b2-7ee0-4b4f-9230-c8fa14fa3805",
+              "leftValue": "={{ $json.data.Decision }}",
+              "rightValue": "Approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [544, -80],
+      "id": "20e9781f-84db-4091-a555-74493c3b7251",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://eos60guxjcy2yk9.m.pipedream.net",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "platform",
+              "value": "Facebook"
+            },
+            {
+              "name": "topic",
+              "value": "={{ $('On form submission').item.json['Post Topic'] }}"
+            },
+            {
+              "name": "scheduled",
+              "value": "={{ $json.data['Post Schedule'] }}"
+            },
+            {
+              "name": "post_text",
+              "value": "={{ $json.data['Post Text'] }}"
+            },
+            {
+              "name": "image_url",
+              "value": "={{ $('HTTP Request1').item.json.url }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [864, -96],
+      "id": "8ab89d4e-ed1c-4863-be47-b01e91f86d04",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "errorMessage": "Post rejected by reviewer"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [464, 224],
+      "id": "c2292a58-51aa-4b14-8473-0f1e3cc82705",
+      "name": "Stop and Error"
+    },
+    {
+      "parameters": {
+        "content": "## Getting Information\n# Post Topic and date and Sending the Topic to Groq for generating post text",
+        "height": 320,
+        "width": 352
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [-624, -256],
+      "typeVersion": 1,
+      "id": "ff8b7b19-6191-431b-81d6-f275bb38d249",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## JS Code Node\n# Strict Templete for the image",
+        "height": 288,
+        "width": 272,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [-256, -224],
+      "typeVersion": 1,
+      "id": "f176b5c0-4c3d-4980-bb9f-3eaeda5aca5b",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Sending html to img API",
+        "height": 288,
+        "width": 192,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [32, -224],
+      "typeVersion": 1,
+      "id": "456f864b-5fcb-4340-b718-5c70bb67ae25",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "# HUMAN IN THE LOOP\n# Send the img link and post description to email from confirmation and at that time, the workflow stays on hold until approved or rejected.",
+        "height": 352,
+        "width": 496,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [240, -288],
+      "typeVersion": 1,
+      "id": "e1557415-5508-4f99-96c9-e2cb926d274d",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## IF aproved sent to mock API (Facebook)",
+        "height": 320,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [800, -256],
+      "typeVersion": 1,
+      "id": "95c25aef-b8f3-4398-b5f5-6fdb68bedf79",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "## else reject stop the workflow",
+        "height": 240,
+        "width": 208,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [432, 128],
+      "typeVersion": 1,
+      "id": "3f857a58-dd38-4dbb-8762-c75ff53cb92c",
+      "name": "Sticky Note5"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop and Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "0a07e247-2241-4a67-8ff4-85682113fe4d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4bd6c8deca87c0ebf6a962fc556abc5107ee4e1b6c1968b8f70f666d2ba1e5f4"
+  },
+  "nodeGroups": [],
+  "id": "iJvXj2krrQajNMgg",
+  "tags": []
+}
